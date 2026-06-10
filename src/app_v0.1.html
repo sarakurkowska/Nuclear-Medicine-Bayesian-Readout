@@ -1,0 +1,443 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>NM Bayesian Readout</title>
+<style>
+  :root{
+    --ink:#0E1418; --panel:#161E24; --panel2:#1B252C; --hair:#2A363E;
+    --text:#D8E0E4; --muted:#7B8C95; --teal:#2FB6A8; --amber:#E0A33E; --line:#E8EEF0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--ink);color:var(--text);
+    font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%;}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 15px 70px;}
+  .eyebrow{font:600 11px/1 ui-monospace,monospace;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;}
+  h1{font:600 18px/1.2 inherit;letter-spacing:-.01em;margin:8px 0 16px;}
+
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:15px;padding:15px;margin-bottom:14px;}
+  .step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;}
+  .step .n{font:600 11px ui-monospace,monospace;color:var(--ink);background:var(--muted);border-radius:5px;padding:2px 6px;}
+  .step h2{font:600 12px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0;}
+
+  .seg{display:flex;flex-wrap:wrap;gap:6px;}
+  .seg button{flex:1 1 auto;min-width:84px;background:var(--panel2);color:var(--muted);border:1px solid var(--hair);
+    border-radius:9px;padding:10px 6px;font:600 13px ui-sans-serif,system-ui;cursor:pointer;letter-spacing:.01em;}
+  .seg button[aria-pressed=true]{color:var(--ink);background:var(--line);border-color:var(--line);}
+  .seg.small button{font-size:12px;min-width:70px;padding:9px 5px;}
+
+  .ctx{font-size:13px;line-height:1.5;color:var(--muted);margin-top:12px;border-left:3px solid var(--hair);padding-left:11px;}
+  .ctx b{color:var(--text);}
+
+  .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin:14px 0 7px;}
+  .lbl .v{font:600 15px ui-monospace,monospace;color:var(--text);}
+  input[type=range]{-webkit-appearance:none;width:100%;height:34px;background:transparent;cursor:pointer;margin:0;}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:var(--hair);}
+  input[type=range]::-moz-range-track{height:4px;border-radius:3px;background:var(--hair);}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;background:var(--line);border:4px solid var(--ink);box-shadow:0 0 0 1px var(--hair);}
+  input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--line);border:4px solid var(--ink);box-shadow:0 0 0 1px var(--hair);}
+  input[type=range]:focus-visible{outline:2px solid var(--teal);outline-offset:4px;}
+
+  .num{display:flex;align-items:center;gap:8px;}
+  .num input{flex:1;background:var(--panel2);border:1px solid var(--hair);color:var(--text);border-radius:9px;padding:11px 12px;font:600 16px ui-monospace,monospace;width:100%;}
+  .num input:focus{outline:2px solid var(--teal);border-color:var(--teal);}
+  .num .u{color:var(--muted);font:13px ui-monospace,monospace;}
+  .two{display:flex;gap:10px;}.two>*{flex:1;}
+
+  .chip{display:inline-flex;align-items:center;gap:7px;background:var(--panel2);border:1px solid var(--hair);border-radius:8px;padding:6px 9px;font:12px ui-monospace,monospace;color:var(--muted);margin-top:8px;}
+  .chip b{color:var(--text);} .chip button{background:var(--hair);border:0;color:var(--text);border-radius:5px;padding:3px 7px;font:600 11px ui-monospace,monospace;cursor:pointer;}
+
+  .studies{display:flex;flex-direction:column;gap:7px;margin-top:4px;}
+  .studies button{text-align:left;background:var(--panel2);border:1px solid var(--hair);color:var(--text);border-radius:10px;padding:10px 11px;cursor:pointer;}
+  .studies button[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);}
+  .studies .nm{font:600 13.5px ui-sans-serif,system-ui;}
+  .studies .det{display:flex;justify-content:space-between;gap:10px;margin-top:3px;}
+  .studies .ss{font:12px ui-monospace,monospace;color:var(--teal);}
+  .studies .rf{font:11px ui-monospace,monospace;color:var(--muted);text-align:right;}
+
+  .toggle{display:flex;gap:6px;margin:12px 0 6px;}
+  .toggle button{flex:1;background:var(--panel2);border:1px solid var(--hair);color:var(--muted);border-radius:9px;padding:10px;font:600 13px ui-sans-serif,system-ui;cursor:pointer;}
+  .toggle button.pos[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:var(--ink);}
+  .toggle button.neg[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--ink);}
+
+  .lrline{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font:12px ui-monospace,monospace;color:var(--muted);}
+  .lrline b{color:var(--text);font-size:14px;}
+  .strata{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .strata button{background:var(--panel2);border:1px solid var(--hair);color:var(--text);border-radius:8px;padding:7px 9px;font:600 12px ui-monospace,monospace;cursor:pointer;}
+  details.adv{margin-top:10px;} details.adv>summary{cursor:pointer;color:var(--muted);font:600 11px ui-monospace,monospace;letter-spacing:.06em;}
+
+  /* HERO */
+  .hero{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--hair);border-radius:15px;padding:17px;margin-bottom:14px;}
+  .arc{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;}
+  .pre{color:var(--muted);font-size:14px;} .to{color:var(--muted);font-size:17px;}
+  .post{font:600 50px/1 ui-monospace,monospace;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+  .tag{display:inline-block;font:600 11px/1 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;padding:4px 8px;border-radius:6px;margin:11px 0 6px;}
+  .verdict{font-size:13.5px;line-height:1.45;border-left:3px solid var(--hair);padding-left:11px;}
+  .metarow{display:flex;gap:16px;margin-top:12px;flex-wrap:wrap;}
+  .meta{font-size:11px;color:var(--muted);} .meta b{display:block;color:var(--text);font:600 14px ui-monospace,monospace;margin-top:2px;}
+  .striplabels{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:var(--muted);margin:13px 0 5px;}
+
+  svg{display:block;width:100%;height:auto;}
+  .note{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0 0;} .note b{color:var(--text);font-weight:600;}
+  .reflist{font-size:12px;line-height:1.6;color:var(--muted);margin:8px 0 0;padding-left:18px;}
+  .reflist li{margin-bottom:4px;} .reflist b{color:var(--text);font-weight:600;}
+  .warn{font-size:11.5px;line-height:1.5;color:var(--muted);background:var(--panel2);border:1px solid var(--hair);border-radius:9px;padding:10px 12px;margin-top:12px;}
+  @media (prefers-reduced-motion: no-preference){
+    .post,.verdict{transition:color .18s;} #conn,#strippost{transition:all .25s cubic-bezier(.4,0,.2,1);}
+  }
+</style>
+
+<div class="wrap">
+  <div class="eyebrow">Nuclear Medicine · Bayesian Readout</div>
+  <h1>Turn an imaging finding into a post-test probability</h1>
+
+  <!-- STEP 1 DISEASE -->
+  <div class="panel">
+    <div class="step"><span class="n">1</span><h2>Disease</h2></div>
+    <div class="seg" id="diseaseSeg"></div>
+  </div>
+
+  <!-- STEP 2 PURPOSE -->
+  <div class="panel">
+    <div class="step"><span class="n">2</span><h2>Imaging purpose</h2></div>
+    <div class="seg small" id="purposeSeg"></div>
+    <div class="ctx" id="ctx"></div>
+  </div>
+
+  <!-- STEP 3 PRE-TEST -->
+  <div class="panel">
+    <div class="step"><span class="n">3</span><h2>Pre-test probability</h2></div>
+    <div class="lbl"><span>Probability of true disease before the scan</span><span class="v" id="preV">—</span></div>
+    <input type="range" id="preSlider" min="0" max="1000" value="500">
+    <div class="num"><input id="preBox" class="mono" inputmode="decimal"><span class="u">%</span></div>
+    <div class="chip" id="preChip"></div>
+    <p class="note" id="preNote"></p>
+  </div>
+
+  <!-- STEP 4 FINDING -->
+  <div class="panel">
+    <div class="step"><span class="n">4</span><h2>The finding &rarr; likelihood ratio</h2></div>
+    <p class="note" style="margin-top:0">Pick the study; sensitivity &amp; specificity fill in. The likelihood ratio is computed for you.</p>
+    <div class="studies" id="studies"></div>
+
+    <div class="toggle">
+      <button class="pos" id="tPos" aria-pressed="true">Finding present (LR+)</button>
+      <button class="neg" id="tNeg" aria-pressed="false">Finding absent (LR&minus;)</button>
+    </div>
+    <div class="two">
+      <div><div class="lbl"><span>Sensitivity</span><span class="v"><span id="senV">—</span>%</span></div>
+        <div class="num"><input id="senBox" class="mono" inputmode="decimal"><span class="u">%</span></div></div>
+      <div><div class="lbl"><span>Specificity</span><span class="v"><span id="speV">—</span>%</span></div>
+        <div class="num"><input id="speBox" class="mono" inputmode="decimal"><span class="u">%</span></div></div>
+    </div>
+    <div class="lrline"><span>LR+ <b class="mono" id="lrPlus">—</b> &nbsp; LR&minus; <b class="mono" id="lrMinus">—</b></span><span>applied: <b class="mono" id="lrUsed">—</b></span></div>
+
+    <div id="strataWrap" hidden>
+      <p class="note"><b>Deauville stratum LRs</b> (illustrative) — each band carries its own LR; better than a single +/&minus; cut for response assessment.</p>
+      <div class="strata" id="strata"></div>
+    </div>
+
+    <details class="adv"><summary>Override with a direct LR</summary>
+      <div class="num" style="margin-top:8px"><input id="lrBox" class="mono" inputmode="decimal" placeholder="e.g. 8.5"><span class="u">LR</span></div>
+      <p class="note">Leave blank to keep using sens/spec.</p>
+    </details>
+  </div>
+
+  <!-- NOMOGRAM -->
+  <div class="panel">
+    <div class="step"><span class="n">5</span><h2>Fagan nomogram</h2></div>
+    <svg id="nomo" viewBox="0 0 360 540" aria-label="Fagan nomogram"></svg>
+  </div>
+
+  <!-- POST-TEST -->
+  <div class="hero">
+    <div class="step"><span class="n">6</span><h2>Post-test probability</h2></div>
+    <div class="arc"><span class="pre mono">pre <b id="preEcho">—</b></span><span class="to">&rarr;</span><span class="post mono" id="postBig">—</span></div>
+    <div><span class="tag" id="vtag">—</span></div>
+    <div class="verdict" id="verdict"><span id="vtext"></span></div>
+    <div class="metarow">
+      <div class="meta">LR applied<b class="mono" id="lrEcho">—</b></div>
+      <div class="meta">Pre-test odds<b class="mono" id="preOdds">—</b></div>
+      <div class="meta">Post-test odds<b class="mono" id="postOdds">—</b></div>
+    </div>
+    <div class="striplabels"><span>0%</span><span>testing &nbsp;|&nbsp; treatment thresholds</span><span>100%</span></div>
+    <svg id="strip" viewBox="0 0 360 56" aria-label="thresholds"></svg>
+    <div class="lbl" style="margin-top:12px"><span>Testing threshold</span><span class="v" id="t1V">10%</span></div>
+    <input type="range" id="t1Slider" min="0" max="1000" value="368">
+    <div class="lbl"><span>Treatment threshold</span><span class="v" id="t2V">60%</span></div>
+    <input type="range" id="t2Slider" min="0" max="1000" value="730">
+  </div>
+
+  <!-- EQ + LIT -->
+  <div class="panel">
+    <details>
+      <summary class="mono" style="cursor:pointer;color:var(--muted);font-weight:600;letter-spacing:.08em;font-size:12px">EQUATIONS &amp; LITERATURE</summary>
+      <p class="note"><b>Bayes (odds form):</b> post-odds = pre-odds &times; LR &nbsp;·&nbsp; odds = p/(1&minus;p) &nbsp;·&nbsp; p = odds/(1+odds)<br>
+      <b>LR+</b> = sens/(1&minus;spec) &nbsp;·&nbsp; <b>LR&minus;</b> = (1&minus;sens)/spec<br>
+      <b>McGee shortcut:</b> LR 2/5/10 &asymp; +15/+30/+45 points; 0.5/0.2/0.1 &asymp; &minus;15/&minus;30/&minus;45.<span id="mcgee"></span></p>
+      <p class="note" id="litHead" style="margin-top:14px"><b>Sources for the current selection</b> (representative values — verify against primary literature):</p>
+      <ul class="reflist" id="reflist"></ul>
+      <div class="warn">Detection rate &ne; prevalence &ne; pre-test probability. Published sens/spec carry spectrum &amp; verification bias and may not transfer to your patient. Chaining tests assumes conditional independence — correlated metrics double-count. Imaging never replaces histology where tissue is mandatory. This is a teaching aid, not validated for individual decisions.</div>
+    </details>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  // ---------------- DATA (representative, literature-anchored) ----------------
+  var DATA={
+   prostate:{label:"Prostate", tracer:"PSMA PET/CT",
+    sc:{
+     staging:{pre:0.30, note:"~30% nodal/distant metastasis prevalence in high-risk PCa considered for curative therapy. Pre-test rises with ISUP grade, T-stage and PSA.",
+       studies:[
+        {nm:"PSMA PET — metastatic status",se:.85,sp:.98,rf:"proPSMA, Hofman, Lancet 2020"},
+        {nm:"PSMA PET — pelvic nodes vs histopath",se:.59,sp:.93,rf:"weighted SR, 18 trials / 969 pts"},
+        {nm:"Conventional imaging (CT + bone scan)",se:.38,sp:.91,rf:"proPSMA comparator"}]},
+     recurrence:{pre:0.50, note:"Biochemical recurrence. PSMA positivity is strongly PSA-dependent: ~45–48% (PSA 0.2–0.5), ~59% (0.5–1), ~75% (1–2), ~95% (>2 ng/mL); higher after RT (~92%) than RP (~60%). Set pre-test from the PSA.",
+       studies:[
+        {nm:"PSMA PET — per-patient (BCR)",se:.66,sp:.99,rf:"Eiber 2015"},
+        {nm:"PSMA PET — nodal vs salvage LND",se:.84,sp:.97,rf:"Kimura 2020 meta-analysis"}]},
+     persistent:{pre:0.60, note:"PSA persistence after prostatectomy — higher pre-test than de-novo BCR; PSMA localizes residual disease.",
+       studies:[
+        {nm:"PSMA PET — per-patient",se:.66,sp:.99,rf:"Eiber 2015"},
+        {nm:"PSMA PET — nodal vs histopath",se:.84,sp:.97,rf:"Kimura 2020"}]},
+     restaging:{pre:0.55, note:"Restaging known/rising disease to map extent before salvage or systemic therapy.",
+       studies:[
+        {nm:"PSMA PET — per-patient",se:.66,sp:.99,rf:"Eiber 2015"},
+        {nm:"PSMA PET — nodal vs histopath",se:.84,sp:.97,rf:"Kimura 2020"}]},
+     interim:{pre:0.30, applicable:false, note:"No established 'interim' role for PSMA PET during therapy (unlike FDG in lymphoma). Use restaging instead; values below are placeholders.",
+       studies:[{nm:"PSMA PET — per-patient",se:.66,sp:.99,rf:"Eiber 2015"}]}
+    }},
+   lymphoma:{label:"Lymphoma", tracer:"FDG-PET/CT",
+    sc:{
+     staging:{pre:0.50, note:"FDG-PET/CT for staging FDG-avid lymphoma (HL, DLBCL, FL). Confirm avidity first — MALT/CLL/SLL are low-avidity. Staging is usually about extent, not presence.",
+       studies:[{nm:"FDG-PET/CT — staging",se:.90,sp:.91,rf:"Isasi 2005 meta-analysis"}]},
+     recurrence:{pre:0.40, note:"Suspected relapse — confirm/localize and guide biopsy before salvage.",
+       studies:[{nm:"FDG-PET/CT — restaging",se:.85,sp:.92,rf:"Isasi 2005 meta-analysis"}]},
+     persistent:{pre:0.30, note:"Post-treatment residual mass: PET distinguishes active tumour from fibrosis (high NPV). Deauville 1–3 = complete metabolic response.",
+       studies:[{nm:"FDG-PET — residual mass",se:.84,sp:.90,rf:"representative; Deauville/Lugano"}]},
+     interim:{pre:0.30, deauville:true, note:"Interim PET (PET-2) is PROGNOSTIC and response-adapted, not a simple diagnostic test. Score with Deauville; act in HL (RATHL/RAPID), not routinely in DLBCL. Use stratum LRs below.",
+       studies:[{nm:"Interim PET (D4–5 = positive), HL",se:.70,sp:.90,rf:"representative; RATHL context"}]},
+     restaging:{pre:0.40, note:"End-of-treatment / restaging response with Deauville 5-point scale.",
+       studies:[{nm:"FDG-PET/CT — restaging",se:.85,sp:.92,rf:"Isasi 2005 meta-analysis"}]}
+    }},
+   breast:{label:"Breast", tracer:"FDG-PET/CT",
+    sc:{
+     staging:{pre:0.18, note:"Distant-metastasis prevalence in clinical stage IIB+ is ~15–20%. FDG-PET is for systemic staging in locally advanced disease — NOT for the axilla (use SLNB) and NOT to characterize a breast lesion (biopsy).",
+       studies:[
+        {nm:"FDG-PET — distant staging",se:.90,sp:.80,rf:"Sanson-type MA"},
+        {nm:"FDG-PET — axillary nodes (poor)",se:.61,sp:.80,rf:"360-pt multicentre"}]},
+     recurrence:{pre:0.40, note:"Suspected recurrence, esp. rising tumor markers with negative conventional imaging.",
+       studies:[
+        {nm:"FDG-PET/CT — recurrence (per-patient)",se:.93,sp:.87,rf:"2025 meta-analysis"},
+        {nm:"FDG-PET — recurrence (classic MA)",se:.90,sp:.81,rf:"pooled MA"}]},
+     restaging:{pre:0.40, note:"Whole-body restaging of known recurrent disease.",
+       studies:[{nm:"FDG-PET/CT — restaging",se:.90,sp:.81,rf:"pooled MA"}]},
+     persistent:{pre:0.30, note:"Treatment-response / residual disease assessment.",
+       studies:[{nm:"FDG-PET — response",se:.88,sp:.80,rf:"representative"}]},
+     interim:{pre:0.30, applicable:false, note:"Interim FDG-PET in breast cancer is not a standard response-adapted decision tool outside trials; values are placeholders.",
+       studies:[{nm:"FDG-PET — interim (research)",se:.85,sp:.78,rf:"representative"}]}
+    }},
+   colorectal:{label:"Colorectal", tracer:"FDG-PET/CT",
+    sc:{
+     staging:{pre:0.30, note:"FDG-PET is strong for liver/distant metastases but WEAK for nodal staging (partial-volume effect on small nodes) — don't rely on it for primary N-stage.",
+       studies:[
+        {nm:"FDG-PET — nodal staging (poor)",se:.65,sp:.75,rf:"nodal MA"},
+        {nm:"FDG-PET/CT — distant disease",se:.94,sp:.88,rf:"representative"}]},
+     recurrence:{pre:0.50, note:"Suspected recurrence with rising CEA — prevalence of true recurrence is often 50–77% in this setting.",
+       studies:[{nm:"FDG-PET/CT — recurrence, rising CEA",se:.94,sp:.77,rf:"Lu meta-analysis"}]},
+     restaging:{pre:0.50, note:"Restaging known recurrence to plan metastasectomy vs systemic therapy.",
+       studies:[{nm:"FDG-PET/CT — restaging",se:.94,sp:.77,rf:"Lu meta-analysis"}]},
+     persistent:{pre:0.40, note:"Persistent marker elevation / equivocal CT — PET to confirm and localize.",
+       studies:[{nm:"FDG-PET/CT — confirmation",se:.94,sp:.77,rf:"Lu meta-analysis"}]},
+     interim:{pre:0.30, applicable:false, note:"No standard interim FDG-PET decision role in colorectal cancer outside trials; placeholders.",
+       studies:[{nm:"FDG-PET — therapy response",se:.90,sp:.80,rf:"representative"}]}
+    }}
+  };
+  var REFS={
+   prostate:["<b>Hofman MS et al.</b> proPSMA. Lancet 2020;395:1208–16.",
+     "<b>Eiber M et al.</b> 68Ga-PSMA PET in biochemical recurrence. J Nucl Med 2015.",
+     "<b>Kimura S et al.</b> PSMA PET before salvage LND — meta-analysis, 2020.",
+     "<b>Treglia G et al.</b> 18F-PSMA detection rate in BCR. Cancers 2019."],
+   lymphoma:["<b>Isasi CR, Lu P, Blaufox MD.</b> Meta-analysis of FDG-PET in lymphoma staging/restaging. Cancer 2005;104:1066–74.",
+     "<b>Cheson BD et al.</b> Lugano classification. J Clin Oncol 2014.",
+     "<b>Johnson P et al.</b> RATHL. N Engl J Med 2016.",
+     "<b>Radford J et al.</b> RAPID. N Engl J Med 2015."],
+   breast:["<b>Pooled MA of FDG-PET</b> for breast recurrence/metastases (≈90% sens, ≈81% spec).",
+     "<b>2025 meta-analysis</b> PET/CT vs PET/MRI, breast recurrence (per-patient ≈93%/87%).",
+     "<b>Multicentre (360 pts)</b> axillary nodes ≈61% sens / 80% spec — use SLNB.",
+     "<b>J Nucl Med 2016</b> review: FDG-PET/CT staging & restaging in breast cancer."],
+   colorectal:["<b>Lu YY et al.</b> FDG-PET/CT for recurrent CRC with elevated CEA — MA (≈94% sens / 77% spec).",
+     "<b>Nodal-staging MA</b>: FDG-PET ≈65% sens / 75% spec (partial-volume limit).",
+     "<b>AJR review</b> FDG-PET/CT in colorectal & anal cancer management."],
+   methods:["<b>Fagan TJ.</b> Nomogram for Bayes theorem. N Engl J Med 1975.",
+     "<b>Pauker SG, Kassirer JP.</b> Threshold approach to clinical decisions. N Engl J Med 1980.",
+     "<b>McGee S.</b> Simplifying likelihood ratios. J Gen Intern Med 2002."]
+  };
+  var DEAUVILLE=[["D1",0.05],["D2",0.15],["D3",0.4],["D4",4],["D5",12]];
+
+  // ---------------- helpers ----------------
+  var $=function(id){return document.getElementById(id);};
+  var clamp=function(x,a,b){return Math.min(b,Math.max(a,x));};
+  var logit=function(p){return Math.log(p/(1-p));};
+  var L=6.9;
+  var sl2p=function(s){return 1/(1+Math.exp(-(((s/1000)*2-1)*L)));};
+  var p2sl=function(p){p=clamp(p,0.001,0.999);return Math.round(((logit(p)/L)+1)/2*1000);};
+  var fmtP=function(p){p*=100;if(p<1)return p.toFixed(2)+"%";if(p<10)return p.toFixed(1)+"%";return Math.round(p)+"%";};
+  var fmtLR=function(x){if(x>=100)return x.toFixed(0);if(x>=10)return x.toFixed(1);if(x>=1)return x.toFixed(2);return x.toFixed(3);};
+  var fmtOdds=function(o){if(o>=10)return o.toFixed(1)+":1";if(o>=1)return o.toFixed(2)+":1";return "1:"+(1/o).toFixed(1);};
+
+  var S={disease:"prostate",scenario:"staging",pre:0.30,se:0.85,sp:0.98,sign:"pos",
+         t1:0.10,t2:0.60,studyIdx:0,manualLR:null};
+
+  // ---------------- nomogram ----------------
+  var W=360,H=540,xL=66,xM=180,xR=294,midY=270,PIX=230/L;
+  var yPre=function(p){return midY-PIX*logit(clamp(p,0.001,0.999));};
+  var yPost=function(p){return midY+PIX*logit(clamp(p,0.001,0.999));};
+  var yLR=function(lr){return midY+PIX*Math.log(clamp(lr,0.001,1000))/2;};
+  var pctT=[0.1,0.5,1,2,5,10,20,30,50,70,80,90,95,98,99,99.9],lrT=[0.01,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100,1000];
+  function buildNomo(){
+    var s='',ax=function(x){return '<line x1="'+x+'" y1="22" x2="'+x+'" y2="'+(H-22)+'" stroke="var(--hair)" stroke-width="1.4"/>';};
+    s+=ax(xL)+ax(xM)+ax(xR);
+    s+='<text x="'+xL+'" y="14" fill="var(--muted)" font-size="11" text-anchor="middle" font-family="ui-monospace,monospace">PRE %</text>';
+    s+='<text x="'+xM+'" y="14" fill="var(--muted)" font-size="11" text-anchor="middle" font-family="ui-monospace,monospace">LR</text>';
+    s+='<text x="'+xR+'" y="14" fill="var(--muted)" font-size="11" text-anchor="middle" font-family="ui-monospace,monospace">POST %</text>';
+    pctT.forEach(function(t){var p=t/100,yl=yPre(p),yr=yPost(p);
+      s+='<line x1="'+(xL-4)+'" y1="'+yl+'" x2="'+(xL+4)+'" y2="'+yl+'" stroke="var(--muted)"/>';
+      s+='<text x="'+(xL-8)+'" y="'+(yl+3.4)+'" fill="var(--muted)" font-size="10" text-anchor="end" font-family="ui-monospace,monospace">'+t+'</text>';
+      s+='<line x1="'+(xR-4)+'" y1="'+yr+'" x2="'+(xR+4)+'" y2="'+yr+'" stroke="var(--muted)"/>';
+      s+='<text x="'+(xR+8)+'" y="'+(yr+3.4)+'" fill="var(--muted)" font-size="10" text-anchor="start" font-family="ui-monospace,monospace">'+t+'</text>';});
+    lrT.forEach(function(t){var y=yLR(t);
+      s+='<line x1="'+(xM-4)+'" y1="'+y+'" x2="'+(xM+4)+'" y2="'+y+'" stroke="var(--muted)"/>';
+      s+='<text x="'+(xM+8)+'" y="'+(y+3.4)+'" fill="var(--muted)" font-size="9.5" text-anchor="start" font-family="ui-monospace,monospace">'+t+'</text>';});
+    s+='<line id="conn" x1="'+xL+'" y1="'+midY+'" x2="'+xR+'" y2="'+midY+'" stroke="var(--line)" stroke-width="2.2" stroke-linecap="round"/>';
+    s+='<circle id="dotPre" cx="'+xL+'" cy="'+midY+'" r="5" fill="var(--ink)" stroke="var(--line)" stroke-width="2.2"/>';
+    s+='<circle id="dotLR" cx="'+xM+'" cy="'+midY+'" r="3.4" fill="var(--line)"/>';
+    s+='<circle id="dotPost" cx="'+xR+'" cy="'+midY+'" r="6" fill="var(--line)"/>';
+    $("nomo").innerHTML=s;
+  }
+  function buildStrip(){
+    $("strip").innerHTML='<rect id="zTest" x="0" y="14" height="20" rx="3" fill="var(--teal)" opacity="0.22"/>'
+     +'<rect id="zMid" y="14" height="20" fill="var(--muted)" opacity="0.14"/>'
+     +'<rect id="zTreat" y="14" height="20" rx="3" fill="var(--amber)" opacity="0.22"/>'
+     +'<line id="lT1" y1="10" y2="38" stroke="var(--teal)" stroke-width="1.5"/>'
+     +'<line id="lT2" y1="10" y2="38" stroke="var(--amber)" stroke-width="1.5"/>'
+     +'<line id="arrow" y1="24" y2="24" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 3"/>'
+     +'<circle id="strippre" cy="24" r="4.5" fill="var(--ink)" stroke="var(--muted)" stroke-width="2"/>'
+     +'<circle id="strippost" cy="24" r="6" fill="var(--line)"/>'
+     +'<text id="t1lab" y="50" fill="var(--teal)" font-size="9.5" text-anchor="middle" font-family="ui-monospace,monospace"></text>'
+     +'<text id="t2lab" y="50" fill="var(--amber)" font-size="9.5" text-anchor="middle" font-family="ui-monospace,monospace"></text>';
+  }
+
+  // ---------------- builders ----------------
+  function buildSegs(){
+    var d='';Object.keys(DATA).forEach(function(k){d+='<button data-d="'+k+'">'+DATA[k].label+'</button>';});$("diseaseSeg").innerHTML=d;
+    $("diseaseSeg").querySelectorAll("button").forEach(function(b){b.onclick=function(){S.disease=b.dataset.d;ensureScenario();buildPurpose();loadScenario();};});
+    buildPurpose();
+  }
+  function buildPurpose(){
+    var order=["staging","recurrence","persistent","interim","restaging"];
+    var sc=DATA[S.disease].sc,p='';
+    order.forEach(function(k){if(sc[k])p+='<button data-p="'+k+'">'+k+'</button>';});
+    $("purposeSeg").innerHTML=p;
+    $("purposeSeg").querySelectorAll("button").forEach(function(b){b.onclick=function(){S.scenario=b.dataset.p;loadScenario();};});
+  }
+  function ensureScenario(){if(!DATA[S.disease].sc[S.scenario])S.scenario=Object.keys(DATA[S.disease].sc)[0];}
+  function curScenario(){return DATA[S.disease].sc[S.scenario];}
+
+  function loadScenario(){
+    var sc=curScenario();
+    S.pre=sc.pre;S.studyIdx=0;S.manualLR=null;$("lrBox").value="";S.sign="pos";
+    S.se=sc.studies[0].se;S.sp=sc.studies[0].sp;
+    // segmented active states
+    $("diseaseSeg").querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.d===S.disease);});
+    $("purposeSeg").querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.p===S.scenario);});
+    // context
+    var appl=sc.applicable===false;
+    $("ctx").innerHTML='<b>Tracer: '+DATA[S.disease].tracer+'</b> · '+(appl?'<b style="color:var(--amber)">Limited / non-standard role.</b> ':'')+sc.note;
+    // pre-test
+    $("preSlider").value=p2sl(S.pre);$("preBox").value=(S.pre*100).toFixed(0);$("preV").textContent=fmtP(S.pre);
+    $("preChip").innerHTML='suggested <b>'+fmtP(sc.pre)+'</b> <button id="resetPre">use</button>';
+    $("resetPre").onclick=function(){S.pre=sc.pre;$("preSlider").value=p2sl(S.pre);$("preBox").value=(S.pre*100).toFixed(0);$("preV").textContent=fmtP(S.pre);render();};
+    $("preNote").textContent="From literature for this disease + purpose. Adjust to your patient.";
+    // studies
+    var st='';sc.studies.forEach(function(x,i){
+      st+='<button data-i="'+i+'"><div class="nm">'+x.nm+'</div><div class="det"><span class="ss">sens '+Math.round(x.se*100)+'% · spec '+Math.round(x.sp*100)+'%</span><span class="rf">'+x.rf+'</span></div></button>';});
+    $("studies").innerHTML=st;
+    $("studies").querySelectorAll("button").forEach(function(b){b.onclick=function(){
+      var i=+b.dataset.i;S.studyIdx=i;S.se=sc.studies[i].se;S.sp=sc.studies[i].sp;S.manualLR=null;$("lrBox").value="";
+      $("senBox").value=Math.round(S.se*100);$("speBox").value=Math.round(S.sp*100);render();};});
+    $("senBox").value=Math.round(S.se*100);$("speBox").value=Math.round(S.sp*100);
+    // deauville strata
+    if(sc.deauville){$("strataWrap").hidden=false;
+      var h='';DEAUVILLE.forEach(function(d){h+='<button data-lr="'+d[1]+'">'+d[0]+' · LR '+d[1]+'</button>';});$("strata").innerHTML=h;
+      $("strata").querySelectorAll("button").forEach(function(b){b.onclick=function(){S.manualLR=+b.dataset.lr;$("lrBox").value=b.dataset.lr;render();};});
+    } else {$("strataWrap").hidden=true;}
+    // refs
+    var rf=(REFS[S.disease]||[]).concat(REFS.methods);
+    $("reflist").innerHTML=rf.map(function(r){return "<li>"+r+"</li>";}).join("");
+    render();
+  }
+
+  function activeLR(){
+    if(S.manualLR!=null && !isNaN(S.manualLR) && S.manualLR>0) return S.manualLR;
+    var se=clamp(S.se,0.001,0.999),sp=clamp(S.sp,0.001,0.999);
+    return S.sign==="pos" ? se/(1-sp) : (1-se)/sp;
+  }
+
+  function render(){
+    var se=clamp(S.se,0.001,0.999),sp=clamp(S.sp,0.001,0.999);
+    var lr=activeLR(), preOdds=S.pre/(1-S.pre), postOdds=preOdds*lr, post=postOdds/(1+postOdds);
+    // study active marks
+    $("studies").querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed", S.manualLR==null && (+b.dataset.i===S.studyIdx));});
+    $("tPos").setAttribute("aria-pressed",S.sign==="pos");$("tNeg").setAttribute("aria-pressed",S.sign==="neg");
+    $("lrPlus").textContent=fmtLR(se/(1-sp));$("lrMinus").textContent=fmtLR((1-se)/sp);$("lrUsed").textContent=fmtLR(lr)+(S.manualLR!=null?" (manual)":"");
+    $("senV").textContent=Math.round(se*100);$("speV").textContent=Math.round(sp*100);
+    // hero
+    $("preEcho").textContent=fmtP(S.pre);$("postBig").textContent=fmtP(post);
+    $("lrEcho").textContent=fmtLR(lr);$("preOdds").textContent=fmtOdds(preOdds);$("postOdds").textContent=fmtOdds(postOdds);
+    var col,label,msg;
+    if(post<S.t1){col="var(--teal)";label="Below testing threshold";msg="Post-test probability falls under your testing threshold — disease is unlikely enough to observe rather than pursue. A finding like this effectively rules out / supports stopping.";}
+    else if(post>S.t2){col="var(--amber)";label="Above treatment threshold";msg="Post-test probability clears your treatment threshold — high enough to act (treat, or confirm with tissue where histology is mandatory).";}
+    else{col="var(--line)";label="In the test zone";msg="Post-test probability lands between thresholds — indeterminate. Another test, targeted biopsy, or short-interval follow-up earns its place here.";}
+    $("postBig").style.color=col;var tg=$("vtag");tg.style.background=col;tg.style.color="var(--ink)";tg.textContent=label;
+    $("vtext").textContent=msg;$("verdict").style.borderLeftColor=col;
+    // nomo
+    var yl=yPre(S.pre),yr=yPost(post),ym=yLR(lr),c=$("conn");
+    c.setAttribute("y1",yl);c.setAttribute("y2",yr);c.setAttribute("stroke",col);
+    $("dotPre").setAttribute("cy",yl);$("dotPre").setAttribute("stroke",col);
+    $("dotLR").setAttribute("cy",ym);$("dotLR").setAttribute("fill",col);
+    $("dotPost").setAttribute("cy",yr);$("dotPost").setAttribute("fill",col);
+    // strip
+    var sw=360,x1=S.t1*sw,x2=S.t2*sw,xpre=S.pre*sw,xpost=post*sw;
+    $("zTest").setAttribute("width",Math.max(0,x1));$("zMid").setAttribute("x",x1);$("zMid").setAttribute("width",Math.max(0,x2-x1));
+    $("zTreat").setAttribute("x",x2);$("zTreat").setAttribute("width",Math.max(0,sw-x2));
+    $("lT1").setAttribute("x1",x1);$("lT1").setAttribute("x2",x1);$("lT2").setAttribute("x1",x2);$("lT2").setAttribute("x2",x2);
+    $("strippre").setAttribute("cx",clamp(xpre,4,sw-4));$("strippre").setAttribute("stroke",col);
+    $("strippost").setAttribute("cx",clamp(xpost,6,sw-6));$("strippost").setAttribute("fill",col);
+    $("arrow").setAttribute("x1",clamp(xpre,4,sw-4));$("arrow").setAttribute("x2",clamp(xpost,6,sw-6));
+    $("t1lab").setAttribute("x",clamp(x1,12,sw-12));$("t1lab").textContent=fmtP(S.t1);
+    $("t2lab").setAttribute("x",clamp(x2,12,sw-12));$("t2lab").textContent=fmtP(S.t2);
+    $("t1V").textContent=fmtP(S.t1);$("t2V").textContent=fmtP(S.t2);
+    $("mcgee").innerHTML="<br>Now: LR "+fmtLR(lr)+" shifted you "+(Math.round((post-S.pre)*100)>=0?"+":"")+Math.round((post-S.pre)*100)+" points.";
+  }
+
+  // ---------------- wiring ----------------
+  buildNomo();buildStrip();buildSegs();
+  $("preSlider").oninput=function(){S.pre=sl2p(+this.value);$("preBox").value=(S.pre*100).toFixed(S.pre<0.1?1:0);$("preV").textContent=fmtP(S.pre);render();};
+  $("preBox").oninput=function(){var r=parseFloat(this.value);if(isNaN(r))return;S.pre=clamp(r/100,0.001,0.999);$("preSlider").value=p2sl(S.pre);$("preV").textContent=fmtP(S.pre);render();};
+  $("senBox").oninput=function(){var r=parseFloat(this.value);if(isNaN(r))return;S.se=clamp(r/100,0.001,0.999);S.manualLR=null;$("lrBox").value="";render();};
+  $("speBox").oninput=function(){var r=parseFloat(this.value);if(isNaN(r))return;S.sp=clamp(r/100,0.001,0.999);S.manualLR=null;$("lrBox").value="";render();};
+  $("tPos").onclick=function(){S.sign="pos";S.manualLR=null;$("lrBox").value="";render();};
+  $("tNeg").onclick=function(){S.sign="neg";S.manualLR=null;$("lrBox").value="";render();};
+  $("lrBox").oninput=function(){var r=parseFloat(this.value);S.manualLR=isNaN(r)?null:r;render();};
+  $("t1Slider").oninput=function(){S.t1=sl2p(+this.value);render();};
+  $("t2Slider").oninput=function(){S.t2=sl2p(+this.value);render();};
+  $("t1Slider").value=p2sl(S.t1);$("t2Slider").value=p2sl(S.t2);
+
+  loadScenario();
+})();
+</script>
